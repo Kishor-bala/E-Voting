@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Voting System</title>
+<style>
+:root{
+  --bg-1:#f5f7fa; --bg-2:#c3cfe2; --accent:#4a90e2; --card-bg:rgba(255,255,255,0.98);
+  --glass:rgba(255,255,255,0.6); --success:#27ae60; --danger:#e74c3c;
+}
+html,body{height:100%;margin:0;}
+body{
+  font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+  background: radial-gradient(1200px 600px at 10% 10%, rgba(80,200,120,0.06), transparent 10%), linear-gradient(135deg,var(--bg-1) 0%,var(--bg-2) 100%);
+  display:flex;justify-content:center;align-items:center;min-height:100vh;color:#222;overflow:hidden;
+}
+.blob{position:absolute;width:380px;height:380px;filter:blur(60px);opacity:0.12;border-radius:40%;transform:rotate(15deg);}
+.blob.b1{background:linear-gradient(45deg,#4a90e2,#50c878);left:-120px;top:-80px;}
+.blob.b2{background:linear-gradient(45deg,#f39c12,#e74c3c);right:-120px;bottom:-80px;}
+.container{
+  background:var(--card-bg); border-radius:22px; box-shadow:0 20px 45px rgba(18,35,71,0.12);
+  padding:36px; width:100%; max-width:560px; text-align:center; position:relative; overflow:visible; border:1px solid rgba(255,255,255,0.7); backdrop-filter:blur(6px) saturate(120%);
+}
+h1{color:var(--accent); font-size:2.2rem; margin:0 0 16px 0; display:flex; align-items:center; justify-content:center; gap:10px;}
+form{display:flex; flex-direction:column; gap:16px; margin-top:14px;}
+input, select{padding:14px 16px; border:1px solid rgba(20,30,60,0.06); border-radius:12px; font-size:1rem; transition:border-color 0.22s, box-shadow 0.22s; background:linear-gradient(180deg, rgba(255,255,255,0.95), rgba(250,250,255,0.98)); box-shadow:0 6px 18px rgba(38,57,86,0.03);}
+input:focus, select:focus{border-color:var(--accent); box-shadow:0 6px 20px rgba(74,144,226,0.12); outline:none;}
+button{background:linear-gradient(90deg,#4a90e2,#50c878); color:white; border:none; padding:14px; border-radius:12px; font-size:1.05rem; cursor:pointer;}
+button:disabled{background-color:#bdc3c7; cursor:not-allowed;}
+.module{display:none; text-align:left;}
+.module.active{display:block;}
+.error{color:var(--danger); font-size:0.92em; margin-top:-6px;}
+.success-message{color:var(--success); font-size:1.25em; text-align:center; margin-top:10px;}
+.switch-link{color:var(--accent); cursor:pointer; text-decoration:underline; margin-top:8px; display:inline-block;}
+</style>
+</head>
+<body>
+<div class="blob b1" aria-hidden="true"></div>
+<div class="blob b2" aria-hidden="true"></div>
+
+<div class="container">
+<h1>E-Voting System</h1>
+
+<div id="login" class="module active">
+  <p>Login using your Voter ID & Aadhar</p>
+  <form id="loginForm">
+    <input type="text" id="loginVoterId" placeholder="Voter ID (10 chars)" required pattern="[A-Za-z0-9]{10}">
+    <input type="text" id="loginAadhar" placeholder="Aadhar (12 digits)" required pattern="[0-9]{12}">
+    <input type="password" id="loginPassword" placeholder="Password" required>
+    <button type="submit">Login</button>
+  </form>
+  <span class="switch-link" onclick="switchToSignup()">Don't have an account? Sign up</span>
+  <div id="loginError" class="error"></div>
+</div>
+
+<div id="signup" class="module">
+  <p>Sign up with your Voter ID & Aadhar</p>
+  <form id="signupForm">
+    <input type="text" id="signupVoterId" placeholder="Voter ID (10 chars)" required pattern="[A-Za-z0-9]{10}">
+    <input type="text" id="signupAadhar" placeholder="Aadhar (12 digits)" required pattern="[0-9]{12}">
+    <input type="password" id="signupPassword" placeholder="Password (1 uppercase, 1 special char)" required pattern="^(?=.*[A-Z])(?=.*[!@#$%^&*]).{8,}$">
+    <button type="submit">Sign Up</button>
+  </form>
+  <span class="switch-link" onclick="switchToLogin()">Already have an account? Login</span>
+  <div id="signupError" class="error"></div>
+</div>
+
+<div id="details" class="module">
+  <p>Please provide your details.</p>
+  <form id="detailsForm">
+    <input type="text" id="fullName" placeholder="Full Name" required>
+    <input type="date" id="dob" required>
+    <input type="number" id="age" placeholder="Age" required min="18">
+    <input type="tel" id="phone" placeholder="Phone Number (10 digits)" required pattern="[0-9]{10}">
+    <input type="text" id="address" placeholder="Address" required>
+    <input type="text" id="fatherName" placeholder="Father's Name" required pattern="[a-zA-Z ]{1,50}">
+    <input type="email" id="email" placeholder="Email Address" required>
+    <select id="gender" required>
+      <option value="">Select Gender</option>
+      <option value="Male">Male</option>
+      <option value="Female">Female</option>
+      <option value="Other">Other</option>
+    </select>
+    <button type="submit">Proceed to Vote</button>
+  </form>
+  <div id="detailsError" class="error"></div>
+</div>
+
+<div id="voting" class="module">
+  <p>Select your preferred party:</p>
+  <form id="voteForm">
+    <label><input type="radio" name="party" value="DMK" required> DMK</label>
+    <label><input type="radio" name="party" value="AIADMK"> AIADMK</label>
+    <label><input type="radio" name="party" value="BJP"> BJP</label>
+    <label><input type="radio" name="party" value="Congress"> Congress</label>
+    <label><input type="radio" name="party" value="PMK"> PMK</label>
+    <button type="submit">Cast Vote</button>
+  </form>
+</div>
+
+<div id="success" class="module">
+  <p class="success-message" id="successMessage">Voting Successful!</p>
+  <p style="text-align:center">Thank you for participating.</p>
+</div>
+</div>
+
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyuVv7kUUhF6u1J8__vkerSHVjOSos88Mn9thhrvLOPUBmeC0t0vqQ1W96EzfQ_tU0oiA/exec";
+
+const login = document.getElementById('login');
+const signup = document.getElementById('signup');
+const details = document.getElementById('details');
+const voting = document.getElementById('voting');
+const success = document.getElementById('success');
+
+const loginForm = document.getElementById('loginForm');
+const signupForm = document.getElementById('signupForm');
+const detailsForm = document.getElementById('detailsForm');
+const voteForm = document.getElementById('voteForm');
+
+let currentUser = {voterId:'', aadhar:''};
+
+function switchToSignup(){login.classList.remove('active'); signup.classList.add('active');}
+function switchToLogin(){signup.classList.remove('active'); login.classList.add('active');}
+
+function validateAge(dob){
+  const today = new Date();
+  const birthDate = new Date(dob);
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const m = today.getMonth() - birthDate.getMonth();
+  if(m<0 || (m===0 && today.getDate()<birthDate.getDate())) age--;
+  return age;
+}
+
+// Validate VoterID + Aadhar
+async function validateUser(voterId, aadhar){
+  try{
+    const res = await fetch(`${SCRIPT_URL}?validateUser=true&voterId=${voterId}&aadhar=${aadhar}`);
+    const text = await res.text();
+    return text==="VALID";
+  }catch(err){console.error(err); return false;}
+}
+
+// Check if user already registered
+async function isRegistered(voterId, aadhar){
+  try{
+    const res = await fetch(`${SCRIPT_URL}?checkUser=true&voterId=${voterId}&aadhar=${aadhar}`);
+    const text = await res.text();
+    return text==="REGISTERED";
+  }catch(err){console.error(err); return false;}
+}
+
+// Signup
+signupForm.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const voterId = document.getElementById('signupVoterId').value;
+  const aadhar = document.getElementById('signupAadhar').value;
+  const password = document.getElementById('signupPassword').value;
+
+  const valid = await validateUser(voterId,aadhar);
+  if(!valid){document.getElementById('signupError').textContent='Invalid VoterID + Aadhar!'; return;}
+  const registered = await isRegistered(voterId,aadhar);
+  if(registered){document.getElementById('signupError').textContent='Already registered! Login instead.'; return;}
+
+  // Save password + move to details
+  currentUser = {voterId,aadhar,password};
+  document.getElementById('signupError').textContent='';
+  signup.classList.remove('active'); details.classList.add('active');
+});
+
+// Login
+loginForm.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const voterId = document.getElementById('loginVoterId').value;
+  const aadhar = document.getElementById('loginAadhar').value;
+  const password = document.getElementById('loginPassword').value;
+
+  const valid = await validateUser(voterId,aadhar);
+  if(!valid){document.getElementById('loginError').textContent='Invalid VoterID + Aadhar!'; return;}
+
+  // Check password in users sheet
+  try{
+    const res = await fetch(`${SCRIPT_URL}?checkUser=true&voterId=${voterId}&aadhar=${aadhar}`);
+    const text = await res.text();
+    if(text==="NOT_REGISTERED"){document.getElementById('loginError').textContent='User not registered!'; return;}
+  }catch(err){console.error(err);}
+
+  currentUser = {voterId,aadhar,password};
+  login.classList.remove('active'); details.classList.add('active');
+  document.getElementById('loginError').textContent='';
+});
+
+// Details form
+detailsForm.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const dob = document.getElementById('dob').value;
+  const ageInput = parseInt(document.getElementById('age').value);
+  const ageCalculated = validateAge(dob);
+  if(ageInput!==ageCalculated){document.getElementById('detailsError').textContent='Age does not match DOB'; return;}
+
+  const data = {
+    voterId: currentUser.voterId,
+    aadhar: currentUser.aadhar,
+    password: currentUser.password,
+    fullName: document.getElementById('fullName').value,
+    dob: dob,
+    age: ageInput,
+    phone: document.getElementById('phone').value,
+    address: document.getElementById('address').value,
+    fatherName: document.getElementById('fatherName').value,
+    email: document.getElementById('email').value,
+    gender: document.getElementById('gender').value
+  };
+
+  try{
+    await fetch("https://script.google.com/macros/s/AKfycbyuVv7kUUhF6u1J8__vkerSHVjOSos88Mn9thhrvLOPUBmeC0t0vqQ1W96EzfQ_tU0oiA/exec",{method:'POST',body:new URLSearchParams(data)});
+    details.classList.remove('active'); voting.classList.add('active');
+  }catch(err){document.getElementById('detailsError').textContent='Error saving details';}
+});
+
+// Voting form
+voteForm.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const party = document.querySelector('input[name="party"]:checked').value;
+  const data = {voterId: currentUser.voterId, vote: party};
+
+  try{
+    await fetch(SCRIPT_URL,{method:'POST',body:new URLSearchParams(data)});
+    voting.classList.remove('active'); success.classList.add('active');
+  }catch(err){alert('Error submitting vote');}
+});
+</script>
+</body>
+</html>

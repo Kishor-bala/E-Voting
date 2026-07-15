@@ -1,0 +1,374 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>E-Voting System</title>
+    <style>
+        :root{
+            --bg-1: #f5f7fa;
+            --bg-2: #c3cfe2;
+            --accent: #4a90e2;
+            --card-bg: rgba(255,255,255,0.98);
+            --glass: rgba(255,255,255,0.6);
+            --success: #27ae60;
+            --danger: #e74c3c;
+        }
+        html,body{height:100%;margin:0}
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(1200px 600px at 10% 10%, rgba(80,200,120,0.06), transparent 10%),
+                        linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #222;
+            overflow: hidden;
+        }
+        .blob { position: absolute; width: 380px; height: 380px; filter: blur(60px); opacity: 0.12; z-index: 0; border-radius: 40%; transform: rotate(15deg); animation: floaty 8s ease-in-out infinite alternate;}
+        .blob.b1{ background: linear-gradient(45deg,#4a90e2,#50c878); left:-120px; top:-80px;}
+        .blob.b2{ background: linear-gradient(45deg,#f39c12,#e74c3c); right:-120px; bottom:-80px; animation-duration:10s; }
+        @keyframes floaty { from { transform: translateY(-10px) scale(1) rotate(12deg); } to { transform: translateY(10px) scale(1.02) rotate(-12deg); } }
+        .container { background: var(--card-bg); border-radius: 22px; box-shadow: 0 20px 45px rgba(18,35,71,0.12); padding: 36px; width: 100%; max-width: 560px; text-align: center; animation: fadeIn 0.9s ease-in-out both; position: relative; overflow: visible; z-index: 2; border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(6px) saturate(120%); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        h1 { color: var(--accent); font-size: 2.2rem; margin: 0 0 16px 0; letter-spacing: 0.6px; display:flex; align-items:center; justify-content:center; gap:10px; animation: slideIn 0.7s ease-out both; }
+        h1 .logo-dot { width:12px;height:12px;border-radius:50%; background: linear-gradient(90deg,#4a90e2,#50c878); box-shadow: 0 6px 16px rgba(74,144,226,0.18); transform: translateY(-2px); }
+        @keyframes slideIn { from { transform: translateX(-40px); opacity:0 } to { transform: translateX(0); opacity:1 } }
+        form { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+        input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="password"], input[type="tel"], select { padding: 14px 16px; border: 1px solid rgba(20,30,60,0.06); border-radius: 12px; font-size: 1rem; transition: border-color 0.22s, box-shadow 0.22s, transform 0.12s; background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(250,250,255,0.98)); box-shadow: 0 6px 18px rgba(38,57,86,0.03); }
+        input:focus, select:focus { border-color: var(--accent); box-shadow: 0 6px 20px rgba(74,144,226,0.12); outline: none; transform: translateY(-1px); }
+        button { background: linear-gradient(90deg,#4a90e2,#50c878); color: white; border: none; padding: 14px; border-radius: 12px; font-size: 1.05rem; cursor: pointer; transition: background-color 0.25s, transform 0.18s, box-shadow 0.18s; box-shadow: 0 10px 30px rgba(74,144,226,0.12); display:inline-flex; align-items:center; justify-content:center; gap:10px; }
+        button .btn-icon{ width:18px;height:18px;border-radius:4px;background:rgba(255,255,255,0.2); display:inline-block; }
+        button:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(74,144,226,0.14) }
+        button:active { transform: translateY(-1px) scale(0.995) }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; transform: none; box-shadow:none; }
+        .module { display: none; animation: fadeIn 0.5s ease-in-out; text-align:left; }
+        .module.active { display: block; }
+        .party-options { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; }
+        .party-option { display: flex; align-items: center; background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,255,0.97)); padding: 12px; border-radius: 12px; transition: transform 0.18s, box-shadow 0.16s, border-color 0.16s; cursor: pointer; border-left: 6px solid rgba(0,0,0,0.04); gap:10px; }
+        .party-option:hover { transform: translateY(-6px); box-shadow: 0 14px 28px rgba(36,61,132,0.06); }
+        .party-option input[type="radio"] { margin-right: 8px; accent-color: var(--accent); width:18px; height:18px; }
+        .party-option[data-party="DMK"]{ border-left-color: #333333; }
+        .party-option[data-party="AIADMK"]{ border-left-color: #4a90e2; }
+        .party-option[data-party="BJP"]{ border-left-color: #f39c12; }
+        .party-option[data-party="TVK"]{ border-left-color: #9b59b6; }
+        .party-option[data-party="Congress"]{ border-left-color: #2e86de; background: linear-gradient(90deg, rgba(46,134,222,0.04), rgba(255,255,255,0.98)); }
+        .party-option[data-party="PMK"]{ border-left-color: #ff6b6b; background: linear-gradient(90deg, rgba(255,107,107,0.03), rgba(255,255,255,0.98)); }
+        .party-option[data-party="MNM"]{ border-left-color: #50c878; }
+        .party-option[data-party="MDMK"]{ border-left-color: #8e44ad; }
+        .party-label { font-weight:600; font-size:1rem; color:#222; }
+        .success-message { color: var(--success); font-size: 1.25em; margin-top: 10px; animation: bounceIn 0.9s; text-align:center; }
+        @keyframes bounceIn { 0% { transform: scale(0.85); opacity: 0; } 60% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
+        .container::after { content: ''; position: absolute; bottom: -12px; left: 12px; right: 12px; height: 8px; background: linear-gradient(90deg, #4a90e2, #50c878, #f39c12, #e74c3c); border-radius: 8px; z-index: 3; opacity: 0.95; }
+        .switch-link { color: var(--accent); cursor: pointer; text-decoration: underline; margin-top: 8px; display:inline-block; }
+        .error { color: var(--danger); font-size: 0.92em; margin-top: -6px; }
+        .party-badge { display:inline-block; padding:6px 10px; border-radius:20px; font-size:0.85rem; font-weight:600; background: linear-gradient(90deg, rgba(0,0,0,0.03), rgba(255,255,255,0.02)); box-shadow: 0 6px 18px rgba(30,40,80,0.04); margin-left:auto; }
+        @media (max-width:520px){ .container{ padding:20px; max-width: 92%; } h1{font-size:1.7rem} input, button{padding:12px} }
+    </style>
+</head>
+<body>
+    <div class="blob b1" aria-hidden="true"></div>
+    <div class="blob b2" aria-hidden="true"></div>
+
+    <div class="container">
+        <h1><span class="logo-dot" aria-hidden="true"></span> E-Voting System</h1>
+
+        <div id="login" class="module active">
+            <p>Please login using your Voter ID.</p>
+            <form id="loginForm">
+                <input type="text" id="loginVoterId" placeholder="Voter ID (10 chars, alphanumeric)" required pattern="[A-Za-z0-9]{10}">
+                <input type="password" id="loginPassword" placeholder="Password" required>
+                <button type="submit"><span class="btn-icon"></span> Login</button>
+            </form>
+            <span class="switch-link" onclick="switchToSignup()">Don't have an account? Sign up</span>
+            <div id="loginError" class="error"></div>
+        </div>
+
+        <div id="signup" class="module">
+            <p>Sign up with your Voter ID.</p>
+            <form id="signupForm">
+                <input type="text" id="signupVoterId" placeholder="Voter ID (10 chars, alphanumeric)" required pattern="[A-Za-z0-9]{10}">
+                <input type="password" id="signupPassword" placeholder="Password (1 uppercase, 1 special char)" required pattern="^(?=.*[A-Z])(?=.*[!@#$%^&*]).{8,}$">
+                <button type="submit"><span class="btn-icon"></span> Sign Up and Proceed</button>
+            </form>
+            <span class="switch-link" onclick="switchToLogin()">Already have an account? Login</span>
+            <div id="signupError" class="error"></div>
+        </div>
+
+        <div id="details" class="module">
+            <p>Please provide your details.</p>
+            <form id="detailsForm">
+                <input type="text" id="fullName" placeholder="Full Name" required>
+                <input type="date" id="dob" placeholder="Date of Birth" required>
+                <input type="number" id="age" placeholder="Age" required min="18">
+                <input type="number" id="aadhar" placeholder="Aadhar Number (12 digits)" required min="100000000000" max="999999999999">
+                <input type="tel" id="phone" placeholder="Phone Number (10 digits)" required pattern="[0-9]{10}">
+                <input type="text" id="address" placeholder="Address" required>
+                <input type="text" id="fatherName" placeholder="Father's Name" required pattern="[a-zA-Z ]{1,50}">
+                <input type="email" id="email" placeholder="Email Address" required>
+                <select id="gender" required>
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                </select>
+                <button type="submit"><span class="btn-icon"></span> Proceed to Vote</button>
+            </form>
+            <div id="detailsError" class="error"></div>
+        </div>
+
+        <div id="voting" class="module">
+            <p>Select your preferred party:</p>
+            <form id="voteForm">
+                <div class="party-options">
+                    <label class="party-option" data-party="DMK">
+                        <input type="radio" name="party" value="DMK" required>
+                        <span class="party-label">DMK (Dravida Munnetra Kazhagam)</span>
+                        <span class="party-badge" aria-hidden="true">DMK</span>
+                    </label>
+                    <label class="party-option" data-party="AIADMK">
+                        <input type="radio" name="party" value="AIADMK">
+                        <span class="party-label">AIADMK (All India Anna Dravida Munnetra Kazhagam)</span>
+                        <span class="party-badge" aria-hidden="true">AIADMK</span>
+                    </label>
+                    <label class="party-option" data-party="BJP">
+                        <input type="radio" name="party" value="BJP">
+                        <span class="party-label">BJP (Bharatiya Janata Party)</span>
+                        <span class="party-badge" aria-hidden="true">BJP</span>
+                    </label>
+                    <label class="party-option" data-party="TVK">
+                        <input type="radio" name="party" value="TVK">
+                        <span class="party-label">TVK (Tamilaga Vettri Kazhagam)</span>
+                        <span class="party-badge" aria-hidden="true">TVK</span>
+                    </label>
+                    <label class="party-option" data-party="Congress">
+                        <input type="radio" name="party" value="Congress">
+                        <span class="party-label">Congress (Indian National Congress)</span>
+                        <span class="party-badge" aria-hidden="true">Congress</span>
+                    </label>
+                    <label class="party-option" data-party="PMK">
+                        <input type="radio" name="party" value="PMK">
+                        <span class="party-label">PMK (Pattali Makkal Katchi)</span>
+                        <span class="party-badge" aria-hidden="true">PMK</span>
+                    </label>
+                    <label class="party-option" data-party="MNM">
+                        <input type="radio" name="party" value="MNM">
+                        <span class="party-label">Makkal Needhi Maiam (MNM)</span>
+                        <span class="party-badge" aria-hidden="true">MNM</span>
+                    </label>
+                    <label class="party-option" data-party="MDMK">
+                        <input type="radio" name="party" value="MDMK">
+                        <span class="party-label">MDMK (Marumalarchi Dravida Munnetra Kazhagam)</span>
+                        <span class="party-badge" aria-hidden="true">MDMK</span>
+                    </label>
+                </div>
+                <button type="submit"><span class="btn-icon"></span> Cast Vote</button>
+            </form>
+        </div>
+
+        <div id="success" class="module">
+            <p class="success-message" id="successMessage">Voting Successful!</p>
+            <p style="text-align:center">Thank you for participating in the e-voting process.</p>
+        </div>
+    </div>
+
+<script>
+    let users = JSON.parse(localStorage.getItem('users')) || {};
+    let currentUser = null;
+
+    const login = document.getElementById('login');
+    const signup = document.getElementById('signup');
+    const details = document.getElementById('details');
+    const voting = document.getElementById('voting');
+    const success = document.getElementById('success');
+
+    const loginForm = document.getElementById('loginForm');
+    const signupForm = document.getElementById('signupForm');
+    const detailsForm = document.getElementById('detailsForm');
+    const voteForm = document.getElementById('voteForm');
+
+    const loginError = document.getElementById('loginError');
+    const signupError = document.getElementById('signupError');
+    const detailsError = document.getElementById('detailsError');
+    const successMessage = document.getElementById('successMessage');
+
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynSxrxCDjScQ7Omobn0p4EazE0mGRbIgHdXmjRIwT-AGTAzsFMVuxbvEZ8IBpVfhiO/exec";
+
+    function switchToSignup() {
+        login.classList.remove('active');
+        signup.classList.add('active');
+    }
+
+    function switchToLogin() {
+        signup.classList.remove('active');
+        login.classList.add('active');
+    }
+
+    function validateAge(dob) {
+        const today = new Date();
+        const birthDate = new Date(dob);
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) { age--; }
+        return age;
+    }
+
+    async function validateVoterId(voterId) {
+        try {
+            const res = await fetch(`${SCRIPT_URL}?validateVoter=${voterId}`);
+            const text = await res.text();
+            console.log(`Voter ID ${voterId} validation response: ${text}`);
+            return text === "VALID";
+        } catch (err) {
+            console.error('Error validating voter ID', err);
+            return false;
+        }
+    }
+
+    async function checkAadharUnique(aadhar) {
+        try {
+            const res = await fetch(`${SCRIPT_URL}?checkAadhar=${aadhar}`);
+            const text = await res.text();
+            console.log(`Aadhar ${aadhar} check response: ${text}`);
+            return text === "AADHAR_NOT_FOUND";
+        } catch (err) {
+            console.error('Error checking Aadhar uniqueness', err);
+            return false;
+        }
+    }
+
+    // Signup
+    signupForm.addEventListener('submit', async function(e){
+        e.preventDefault();
+        const voterId = document.getElementById('signupVoterId').value;
+        const password = document.getElementById('signupPassword').value;
+        const isValid = await validateVoterId(voterId);
+        if (!isValid) {
+            signupError.textContent = 'Invalid Voter ID! Not found in records.';
+            return;
+        }
+        if(users[voterId]) {
+            signupError.textContent = 'Voter ID already registered!';
+            return;
+        }
+        users[voterId] = { password };
+        localStorage.setItem('users', JSON.stringify(users));
+        currentUser = voterId;
+        signupError.textContent = '';
+        signup.classList.remove('active');
+        details.classList.add('active');
+    });
+
+    // Login
+    loginForm.addEventListener('submit', async function(e){
+        e.preventDefault();
+        const voterId = document.getElementById('loginVoterId').value;
+        const password = document.getElementById('loginPassword').value;
+        const isValid = await validateVoterId(voterId);
+        if (!isValid) {
+            loginError.textContent = 'Invalid Voter ID! Not found in records.';
+            return;
+        }
+        if(users[voterId] && users[voterId].password === password){
+            currentUser = voterId;
+            loginError.textContent = '';
+            login.classList.remove('active');
+            details.classList.add('active');
+        } else {
+            loginError.textContent = 'Invalid Voter ID or Password!';
+        }
+    });
+
+    // Function to send data to Google Sheets
+    async function saveToGoogleSheet(data, callback){
+        try {
+            const formData = new FormData();
+            for(const key in data){
+                formData.append(key, data[key]);
+            }
+            console.log('Sending data to Google Sheet:', Object.fromEntries(formData));
+            const response = await fetch("https://script.google.com/macros/s/AKfycbynSxrxCDjScQ7Omobn0p4EazE0mGRbIgHdXmjRIwT-AGTAzsFMVuxbvEZ8IBpVfhiO/exec", {
+                method: 'POST',
+                body: formData
+            });
+            const text = await response.text();
+            console.log('Save response:', text);
+            if (text === 'SUCCESS' && callback) {
+                callback();
+            } else {
+                console.error('Save failed:', text);
+                detailsError.textContent = text.includes('Aadhar') ? text.replace('ERROR: ', '') : 'Failed to save details.';
+            }
+        } catch(err){
+            console.error('Error sending data', err);
+            detailsError.textContent = 'Error saving details. Please try again.';
+        }
+    }
+
+    // Function to check if already voted
+    async function checkAlreadyVoted(voterId) {
+        try {
+            const res = await fetch(`${SCRIPT_URL}?checkVote=${voterId}`);
+            const text = await res.text();
+            console.log(`Vote check for ${voterId}: ${text}`);
+            return text === "VOTED";
+        } catch(err) {
+            console.error("Error checking vote", err);
+            return false;
+        }
+    }
+
+    // Details Form
+    detailsForm.addEventListener('submit', async function(e){
+        e.preventDefault();
+        const age = validateAge(document.getElementById('dob').value);
+        if(age < 18){
+            detailsError.textContent = 'You must be at least 18 years old to vote.';
+            return;
+        }
+        const aadhar = document.getElementById('aadhar').value;
+        const isAadharUnique = await checkAadharUnique(aadhar);
+        if (!isAadharUnique) {
+            detailsError.textContent = 'Aadhar number already exists. Please use a unique Aadhar number.';
+            return;
+        }
+        const data = {
+            voterId: currentUser,
+            fullName: document.getElementById('fullName').value,
+            dob: document.getElementById('dob').value,
+            age: age,
+            aadhar: aadhar,
+            phone: document.getElementById('phone').value,
+            address: document.getElementById('address').value,
+            fatherName: document.getElementById('fatherName').value,
+            email: document.getElementById('email').value,
+            gender: document.getElementById('gender').value
+        };
+        detailsError.textContent = '';
+        saveToGoogleSheet(data, () => {
+            details.classList.remove('active');
+            voting.classList.add('active');
+        });
+    });
+
+    // Voting Form
+    voteForm.addEventListener('submit', async function(e){
+        e.preventDefault();
+        const alreadyVoted = await checkAlreadyVoted(currentUser);
+        if(alreadyVoted) {
+            alert("You have already voted. Duplicate votes are not allowed.");
+            return;
+        }
+        const party = document.querySelector('input[name="party"]:checked').value;
+        saveToGoogleSheet({ voterId: currentUser, vote: party }, () => {
+            voting.classList.remove('active');
+            success.classList.add('active');
+            successMessage.textContent = `You voted for ${party} successfully!`;
+        });
+    });
+</script>
+</body>
+</html>

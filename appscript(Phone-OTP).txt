@@ -1,0 +1,205 @@
+const SPREADSHEET_ID = '1Piund96RQPaKcKUiuvfv0CsYF_6_xrFnoyYoNMKgPLw';
+const OTP_EXPIRY_MINUTES = 5;
+const TWOFACTOR_API_KEY = 'fa0902e3-ab70-11f0-bdde-0200cd936042';
+
+// ---------------- GET Requests ----------------
+function doGet(e) {
+  if (!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+  const params = e.parameter;
+  const ss = SpreadsheetApp.openById('1Piund96RQPaKcKUiuvfv0CsYF_6_xrFnoyYoNMKgPLw');
+
+  let voterId = params.voterId;
+  let aadhar = params.aadhar;
+  let phone = ""; // top-level phone variable
+  const password = params.password || '';
+
+  // --- Validate user (frontend) ---
+  if (params.validateUser) {
+    const sheet = ss.getSheetByName('validation list');
+    if (!sheet) return ContentService.createTextOutput("INVALID");
+    const data = sheet.getDataRange().getValues();
+    const found = data.some(row => row[0] == voterId && row[1] == aadhar && row[2] == params.phone);
+    return ContentService.createTextOutput(found ? "VALID" : "INVALID");
+  }
+
+  // --- Send OTP (signup or login) ---
+  if (params.sendOTP || params.loginOTP) {
+
+    // --- Signup OTP ---
+    if (params.sendOTP) {
+      const validationSheet = ss.getSheetByName('validation list');
+      if (!validationSheet) return ContentService.createTextOutput("INVALID_USER");
+      const data = validationSheet.getDataRange().getValues();
+      const validUser = data.some(row => row[0] == voterId && row[1] == aadhar && row[2] == params.phone);
+      if (!validUser) return ContentService.createTextOutput("INVALID_USER");
+
+      // Use the phone from signup directly
+      phone = params.phone.toString().replace(/\D/g, '');
+      if (phone.length !== 10) return ContentService.createTextOutput("NO_PHONE");
+    }
+
+    // --- Login OTP ---
+    if (params.loginOTP) {
+      const detailsSheet = ss.getSheetByName('details');
+      if (!detailsSheet) return ContentService.createTextOutput("INVALID_PASSWORD");
+
+      const data = detailsSheet.getDataRange().getValues();
+      let found = false;
+
+      Logger.log("Login attempt for VoterID: " + voterId + ", Aadhar: " + aadhar);
+
+      for (let i = 1; i < data.length; i++) {
+        Logger.log("Checking row " + (i+1) + ": " + data[i].join(","));
+
+        if (data[i][0] == voterId && data[i][1] == aadhar) {
+          found = true;
+
+          const storedPassword = data[i][10]; // K
+          const phoneRaw = data[i][6];        // G
+
+          // Normalize phone
+          const normalizedPhone = phoneRaw ? phoneRaw.toString().replace(/\D/g, '') : '';
+          phone = normalizedPhone;
+
+          Logger.log("Found user. Raw phone: '" + phoneRaw + "', Normalized: '" + normalizedPhone + "'");
+          Logger.log("Stored password: " + storedPassword);
+
+          if (storedPassword !== password) {
+            Logger.log("Password mismatch");
+            return ContentService.createTextOutput("INVALID_PASSWORD");
+          }
+
+          if (normalizedPhone.length !== 10) {
+            Logger.log("Invalid phone length: " + normalizedPhone.length);
+            return ContentService.createTextOutput("NO_PHONE");
+          }
+
+          break;
+        }
+      }
+
+      if (!found) {
+        Logger.log("User not found in details sheet");
+        return ContentService.createTextOutput("INVALID_PASSWORD");
+      }
+    }
+
+    // --- Generate OTP ---
+    const otpSheet = ss.getSheetByName('OTP') || ss.insertSheet('OTP');
+    if (otpSheet.getLastRow() === 0) otpSheet.appendRow(['voterId', 'aadhar', 'otp', 'expiry', 'phone']);
+    const otp = Math.floor(100000 + Math.random() * 900000);
+    const expiry = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    otpSheet.appendRow([voterId, aadhar, otp, expiry, phone]);
+
+    Logger.log("Sending OTP " + otp + " to phone: " + phone);
+
+    try {
+      sendOTPvia2Factor(phone, otp);
+      return ContentService.createTextOutput("SENT");
+    } catch (err) {
+      Logger.log("Error sending OTP: " + err.message);
+      return ContentService.createTextOutput("ERROR_SENDING");
+    }
+  }
+
+  // --- Verify OTP ---
+  if (params.verifyOTP) {
+    const otpSheet = ss.getSheetByName('OTP');
+    if (!otpSheet) return ContentService.createTextOutput("INVALID");
+    const data = otpSheet.getDataRange().getValues();
+    const now = new Date();
+
+    for (let i = data.length - 1; i >= 1; i--) {
+      if (data[i][0] == voterId && data[i][1] == aadhar) {
+        const otpValue = data[i][2];
+        const expiry = new Date(data[i][3]);
+        if (now > expiry) return ContentService.createTextOutput("EXPIRED");
+        if (params.otp == otpValue) return ContentService.createTextOutput("VERIFIED");
+      }
+    }
+    return ContentService.createTextOutput("INVALID");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown GET request");
+}
+
+// ---------------- POST Requests ----------------
+function doPost(e) {
+  if (!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+  const data = e.parameter;
+  const ss = SpreadsheetApp.openById('1Piund96RQPaKcKUiuvfv0CsYF_6_xrFnoyYoNMKgPLw');
+
+  // ---------- Save user details ----------
+  if (data.fullName) {
+    const validationSheet = ss.getSheetByName('validation list');
+    const validationData = validationSheet.getDataRange().getValues();
+    const validUser = validationData.some(row => row[0] == data.voterId && row[1] == data.aadhar && row[2] == data.phone);
+    if (!validUser) return ContentService.createTextOutput("INVALID_USER");
+
+    const detailsSheet = ss.getSheetByName('details') || ss.insertSheet('details');
+    if (detailsSheet.getLastRow() === 0) detailsSheet.appendRow(['voterId','aadhar','email','fullName','dob','age','phone','fatherName','address','gender','password']);
+
+    detailsSheet.appendRow([
+      data.voterId,
+      data.aadhar,
+      data.email || '',
+      data.fullName,
+      data.dob,
+      data.age,
+      data.phone,
+      data.fatherName,
+      data.address,
+      data.gender,
+      data.password
+    ]);
+    return ContentService.createTextOutput("DETAILS_SAVED");
+  }
+
+  // ---------- Save vote ----------
+  if (data.vote) {
+    const votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if (votedSheet.getLastRow() === 0) votedSheet.appendRow(['voterId']);
+
+    const existingVotes = votedSheet.getRange('A2:A' + votedSheet.getLastRow()).getValues().flat();
+    if (existingVotes.includes(data.voterId)) return ContentService.createTextOutput("ALREADY_VOTED");
+
+    votedSheet.appendRow([data.voterId]);
+
+    const voteSheet = ss.getSheetByName('vote') || ss.insertSheet('vote');
+    if (voteSheet.getLastRow() === 0) voteSheet.appendRow(['party','count','time']);
+
+    const party = data.vote;
+    const values = voteSheet.getDataRange().getValues();
+    let partyRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (values[i][0] === party) {
+        partyRow = i + 1;
+        break;
+      }
+    }
+
+    if (partyRow === -1) voteSheet.appendRow([party, 1, new Date().toLocaleString()]);
+    else {
+      let count = voteSheet.getRange(partyRow, 2).getValue();
+      voteSheet.getRange(partyRow, 2).setValue((count || 0) + 1);
+      voteSheet.getRange(partyRow, 3).setValue(new Date().toLocaleString());
+    }
+
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown POST request");
+}
+
+// ---------------- 2Factor OTP Sender ----------------
+function sendOTPvia2Factor(phone, otp) {
+  try {
+    const formattedPhone = '+91' + phone.replace(/\D/g, '');
+    const url = `https://2factor.in/API/V1/${'fa0902e3-ab70-11f0-bdde-0200cd936042'}/SMS/${formattedPhone}/${otp}/OTP`;
+    const response = UrlFetchApp.fetch(url);
+    Logger.log(response.getContentText());
+  } catch (err) {
+    Logger.log("2Factor Error: " + err.message);
+    throw err;
+  }
+}

@@ -1,0 +1,151 @@
+const SPREADSHEET_ID = '1WasfaKvUnlkHwAXiieoyWYdLlnl3lE-PC4pQXEnj-nY';
+const OTP_EXPIRY_MINUTES = 5;
+
+function doGet(e){
+  if(!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+  const params = e.parameter;
+  const ss = SpreadsheetApp.openById('1WasfaKvUnlkHwAXiieoyWYdLlnl3lE-PC4pQXEnj-nY');
+
+  // Validate VoterID + Aadhar
+  if(params.validateUser){
+    const sheet = ss.getSheetByName('validation list');
+    const data = sheet.getDataRange().getValues();
+    const found = data.some(row => row[0]==params.voterId && row[1]==params.aadhar);
+    return ContentService.createTextOutput(found?"VALID":"INVALID");
+  }
+
+  // Check if user already voted
+  if(params.checkVote){
+    const votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if(votedSheet.getLastRow()===0) votedSheet.appendRow(['voterId']);
+    const votes = votedSheet.getRange('A2:A'+votedSheet.getLastRow()).getValues().flat();
+    return ContentService.createTextOutput(votes.includes(params.voterId)?"VOTED":"NOT_VOTED");
+  }
+
+  // Check if user is registered (details sheet)
+  if(params.checkUser){
+    const detailsSheet = ss.getSheetByName('details');
+    if(!detailsSheet) return ContentService.createTextOutput("NOT_REGISTERED");
+    const data = detailsSheet.getDataRange().getValues();
+    const found = data.some(row => row[0]==params.voterId && row[1]==params.aadhar);
+    return ContentService.createTextOutput(found?"REGISTERED":"NOT_REGISTERED");
+  }
+
+  // Send OTP (signup or login)
+  if(params.sendOTP || params.loginOTP){
+    const voterId = params.voterId;
+    const aadhar = params.aadhar;
+    let email = params.email;
+    let password = params.password;
+
+    // For loginOTP, get email from details sheet
+    if(params.loginOTP){
+      const detailsSheet = ss.getSheetByName('details');
+      if(!detailsSheet) return ContentService.createTextOutput("INVALID_PASSWORD");
+      const data = detailsSheet.getDataRange().getValues();
+      let found = false;
+      for(let i=1;i<data.length;i++){
+        if(data[i][0]==voterId && data[i][1]==aadhar){
+          found = true;
+          if(data[i][2]!==password) return ContentService.createTextOutput("INVALID_PASSWORD");
+          email = data[i][3];
+          if(!email) return ContentService.createTextOutput("NO_EMAIL");
+        }
+      }
+      if(!found) return ContentService.createTextOutput("INVALID_PASSWORD");
+    }
+
+    if(!email) return ContentService.createTextOutput("NO_EMAIL");
+
+    const otpSheet = ss.getSheetByName('OTP') || ss.insertSheet('OTP');
+    if(otpSheet.getLastRow()===0) otpSheet.appendRow(['voterId','aadhar','otp','expiry']);
+    const otp = Math.floor(100000 + Math.random()*900000);
+    const expiry = new Date(Date.now() + OTP_EXPIRY_MINUTES*60*1000);
+    otpSheet.appendRow([voterId,aadhar,otp,expiry]);
+
+    try{
+      MailApp.sendEmail(email,"Your E-Voting OTP",`Your OTP is: ${otp}. It is valid for ${OTP_EXPIRY_MINUTES} minutes.`);
+      return ContentService.createTextOutput("SENT");
+    }catch(err){
+      return ContentService.createTextOutput("ERROR_SENDING");
+    }
+  }
+
+  // Verify OTP
+  if(params.verifyOTP){
+    const voterId = params.voterId;
+    const aadhar = params.aadhar;
+    const otpInput = params.otp;
+    const otpSheet = ss.getSheetByName('OTP');
+    if(!otpSheet) return ContentService.createTextOutput("INVALID");
+
+    const data = otpSheet.getDataRange().getValues();
+    for(let i=data.length-1;i>=1;i--){
+      if(data[i][0]==voterId && data[i][1]==aadhar){
+        const otpStored = data[i][2];
+        const expiry = new Date(data[i][3]);
+        if(new Date()>expiry) return ContentService.createTextOutput("INVALID");
+        if(otpInput==otpStored){
+          otpSheet.deleteRow(i+1);
+          return ContentService.createTextOutput("VERIFIED");
+        } else return ContentService.createTextOutput("INVALID");
+      }
+    }
+    return ContentService.createTextOutput("INVALID");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown request");
+}
+
+function doPost(e){
+  if(!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+  const data = e.parameter;
+  const ss = SpreadsheetApp.openById('1WasfaKvUnlkHwAXiieoyWYdLlnl3lE-PC4pQXEnj-nY');
+
+  // Save user details after OTP verified
+  if(data.fullName){
+    const detailsSheet = ss.getSheetByName('details') || ss.insertSheet('details');
+    if(detailsSheet.getLastRow()===0) detailsSheet.appendRow(['voterId','aadhar','password','email','fullName','dob','age','phone','address','fatherName','gender']);
+
+    detailsSheet.appendRow([
+      data.voterId,
+      data.aadhar,
+      data.password,
+      data.email,
+      data.fullName,
+      data.dob,
+      data.age,
+      data.phone,
+      data.address,
+      data.fatherName,
+      data.gender
+    ]);
+    return ContentService.createTextOutput("DETAILS_SAVED");
+  }
+
+  // Save vote
+  if(data.vote){
+    const votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if(votedSheet.getLastRow()===0) votedSheet.appendRow(['voterId']);
+    const existingVotes = votedSheet.getRange('A2:A'+votedSheet.getLastRow()).getValues().flat();
+    if(existingVotes.includes(data.voterId)) return ContentService.createTextOutput("ALREADY_VOTED");
+    votedSheet.appendRow([data.voterId]);
+
+    const voteSheet = ss.getSheetByName('vote') || ss.insertSheet('vote');
+    if(voteSheet.getLastRow()===0) voteSheet.appendRow(['party','count','time']);
+
+    const party = data.vote;
+    const values = voteSheet.getDataRange().getValues();
+    let partyRow=-1;
+    for(let i=1;i<values.length;i++){if(values[i][0]===party){partyRow=i+1; break;}}
+    if(partyRow===-1) voteSheet.appendRow([party,1,new Date().toLocaleString()]);
+    else{
+      let count = voteSheet.getRange(partyRow,2).getValue();
+      voteSheet.getRange(partyRow,2).setValue((count||0)+1);
+      voteSheet.getRange(partyRow,3).setValue(new Date().toLocaleString());
+    }
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown POST request");
+}

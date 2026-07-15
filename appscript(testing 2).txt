@@ -1,0 +1,111 @@
+// Your Google Sheet ID
+const SPREADSHEET_ID = '1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU';
+
+function doGet(e) {
+  // Safety check
+  if (!e || !e.parameter) {
+    return ContentService.createTextOutput("ERROR: No parameters passed");
+  }
+
+  var params = e.parameter;
+  var ss = SpreadsheetApp.openById('1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU');
+
+  // Validate VoterID + Aadhar pair
+  if (params.validateUser) {
+    var sheet = ss.getSheetByName('validation list');
+    if (!sheet) return ContentService.createTextOutput("ERROR: Validation sheet missing");
+
+    var data = sheet.getDataRange().getValues();
+    var found = data.some(row => row[0] == params.voterId && row[1] == params.aadhar);
+    return ContentService.createTextOutput(found ? "VALID" : "INVALID");
+  }
+
+  // Check if user already voted
+  if (params.checkVote) {
+    var votedSheet = ss.getSheetByName('voted');
+    if (!votedSheet) return ContentService.createTextOutput("NOT_VOTED");
+
+    var votes = votedSheet.getRange('A2:A' + votedSheet.getLastRow()).getValues().flat();
+    return ContentService.createTextOutput(votes.includes(params.voterId) ? "VOTED" : "NOT_VOTED");
+  }
+
+  // Check if user exists (for password validation)
+  if (params.checkUser) {
+    var usersSheet = ss.getSheetByName('users');
+    if (!usersSheet) return ContentService.createTextOutput("NOT_REGISTERED");
+
+    var users = usersSheet.getDataRange().getValues();
+    var exists = users.some(row => row[0] == params.voterId && row[1] == params.aadhar);
+    return ContentService.createTextOutput(exists ? "REGISTERED" : "NOT_REGISTERED");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown request");
+}
+
+function doPost(e) {
+  // Safety check
+  if (!e || !e.parameter) {
+    return ContentService.createTextOutput("ERROR: No parameters passed");
+  }
+
+  var data = e.parameter;
+  var ss = SpreadsheetApp.openById('1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU');
+
+  // Save vote
+  if (data.vote) {
+    // Voted sheet
+    var votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if (votedSheet.getLastRow() === 0) votedSheet.appendRow(['voterId']);
+
+    var existingVotes = votedSheet.getRange('A2:A' + votedSheet.getLastRow()).getValues().flat();
+    if (!existingVotes.includes(data.voterId)) votedSheet.appendRow([data.voterId]);
+
+    // Vote tally
+    var voteSheet = ss.getSheetByName('vote') || ss.insertSheet('vote');
+    if (voteSheet.getLastRow() === 0) voteSheet.appendRow(['party', 'count', 'time']);
+
+    var party = data.vote;
+    var values = voteSheet.getDataRange().getValues();
+    var partyRow = -1;
+    for (var i = 1; i < values.length; i++) {
+      if (values[i][0] === party) { partyRow = i + 1; break; }
+    }
+    if (partyRow === -1) voteSheet.appendRow([party, 1, new Date().toLocaleString()]);
+    else {
+      var currentCount = voteSheet.getRange(partyRow, 2).getValue();
+      voteSheet.getRange(partyRow, 2).setValue((currentCount || 0) + 1);
+      voteSheet.getRange(partyRow, 3).setValue(new Date().toLocaleString());
+    }
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  // Save user details + password
+  else if (data.fullName) {
+    // Users sheet (save VoterID, Aadhar, Password)
+    var usersSheet = ss.getSheetByName('users') || ss.insertSheet('users');
+    if (usersSheet.getLastRow() === 0) usersSheet.appendRow(['voterId', 'aadhar', 'password']);
+
+    var userExists = usersSheet.getRange('A2:A' + usersSheet.getLastRow()).getValues().flat()
+      .some((voter, i) => voter == data.voterId && usersSheet.getRange(i + 2, 2).getValue() == data.aadhar);
+    if (!userExists) usersSheet.appendRow([data.voterId, data.aadhar, data.password]);
+
+    // Details sheet
+    var detailsSheet = ss.getSheetByName('details') || ss.insertSheet('details');
+    if (detailsSheet.getLastRow() === 0) detailsSheet.appendRow(['voterId','fullName','dob','age','aadhar','phone','address','fatherName','email','gender']);
+    detailsSheet.appendRow([
+      data.voterId,
+      data.fullName,
+      data.dob,
+      data.age,
+      data.aadhar,
+      data.phone,
+      data.address,
+      data.fatherName,
+      data.email,
+      data.gender
+    ]);
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown POST data");
+}

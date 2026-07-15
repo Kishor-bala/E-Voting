@@ -1,0 +1,82 @@
+const SPREADSHEET_ID = '1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU';
+
+function doGet(e){
+  if(!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+
+  const params = e.parameter;
+  const ss = SpreadsheetApp.openById('1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU');
+
+  // Validate VoterID + Aadhar
+  if(params.validateUser){
+    const sheet = ss.getSheetByName('validation list');
+    const data = sheet.getDataRange().getValues();
+    const found = data.some(row => row[0]==params.voterId && row[1]==params.aadhar);
+    return ContentService.createTextOutput(found?"VALID":"INVALID");
+  }
+
+  // Check if user already voted
+  if(params.checkVote){
+    const votedSheet = ss.getSheetByName('voted');
+    if(!votedSheet) return ContentService.createTextOutput("NOT_VOTED");
+    const votes = votedSheet.getRange('A2:A'+votedSheet.getLastRow()).getValues().flat();
+    return ContentService.createTextOutput(votes.includes(params.voterId)?"VOTED":"NOT_VOTED");
+  }
+
+  // Check if user exists
+  if(params.checkUser){
+    const usersSheet = ss.getSheetByName('users');
+    if(!usersSheet) return ContentService.createTextOutput("NOT_REGISTERED");
+    const users = usersSheet.getDataRange().getValues();
+    const exists = users.some(row => row[0]==params.voterId && row[1]==params.aadhar);
+    return ContentService.createTextOutput(exists?"REGISTERED":"NOT_REGISTERED");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown request");
+}
+
+function doPost(e){
+  if(!e || !e.parameter) return ContentService.createTextOutput("ERROR: No parameters");
+
+  const data = e.parameter;
+  const ss = SpreadsheetApp.openById('1Xgw0IQErvuVZla5hKvWvZF0FKhnnfDjSHmnbzGIoaBU');
+
+  // Save vote
+  if(data.vote){
+    const votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if(votedSheet.getLastRow()===0) votedSheet.appendRow(['voterId']);
+    const existingVotes = votedSheet.getRange('A2:A'+votedSheet.getLastRow()).getValues().flat();
+    if(existingVotes.includes(data.voterId)) return ContentService.createTextOutput("ALREADY_VOTED");
+    votedSheet.appendRow([data.voterId]);
+
+    const voteSheet = ss.getSheetByName('vote') || ss.insertSheet('vote');
+    if(voteSheet.getLastRow()===0) voteSheet.appendRow(['party','count','time']);
+
+    const party = data.vote;
+    const values = voteSheet.getDataRange().getValues();
+    let partyRow=-1;
+    for(let i=1;i<values.length;i++){if(values[i][0]===party){partyRow=i+1; break;}}
+    if(partyRow===-1) voteSheet.appendRow([party,1,new Date().toLocaleString()]);
+    else{
+      let count = voteSheet.getRange(partyRow,2).getValue();
+      voteSheet.getRange(partyRow,2).setValue((count||0)+1);
+      voteSheet.getRange(partyRow,3).setValue(new Date().toLocaleString());
+    }
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  // Save user + details
+  if(data.fullName){
+    const usersSheet = ss.getSheetByName('users') || ss.insertSheet('users');
+    if(usersSheet.getLastRow()===0) usersSheet.appendRow(['voterId','aadhar','password']);
+    const exists = usersSheet.getRange('A2:A'+usersSheet.getLastRow()).getValues().flat()
+      .some((voter,i)=>voter==data.voterId && usersSheet.getRange(i+2,2).getValue()==data.aadhar);
+    if(!exists) usersSheet.appendRow([data.voterId,data.aadhar,data.password]);
+
+    const detailsSheet = ss.getSheetByName('details') || ss.insertSheet('details');
+    if(detailsSheet.getLastRow()===0) detailsSheet.appendRow(['voterId','fullName','dob','age','aadhar','phone','address','fatherName','email','gender']);
+    detailsSheet.appendRow([data.voterId,data.fullName,data.dob,data.age,data.aadhar,data.phone,data.address,data.fatherName,data.email,data.gender]);
+    return ContentService.createTextOutput("SUCCESS");
+  }
+
+  return ContentService.createTextOutput("ERROR: Unknown POST data");
+}

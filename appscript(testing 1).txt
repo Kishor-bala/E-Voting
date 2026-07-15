@@ -1,0 +1,90 @@
+// Your Google Sheet ID
+const SPREADSHEET_ID = '1AuX2uOU9sSF55xcR-39H7tiaV7nLln3I12dWB8bQVIo';
+
+function doGet(e) {
+  var params = e.parameter;
+  var output = "INVALID";
+  var ss = SpreadsheetApp.openById('1AuX2uOU9sSF55xcR-39H7tiaV7nLln3I12dWB8bQVIo');
+
+  if (params.validateVoter) {
+    var sheet = ss.getSheetByName('validation list');
+    if (sheet) {
+      var values = sheet.getRange('A2:A' + sheet.getLastRow()).getValues().flat().filter(String);
+      if (values.includes(params.validateVoter)) {
+        output = "VALID";
+      }
+    }
+    return ContentService.createTextOutput(output);
+  }
+
+  if (params.checkVote) {
+    var sheet = ss.getSheetByName('voted');
+    if (sheet) {
+      var values = sheet.getRange('A2:A' + sheet.getLastRow()).getValues().flat().filter(String);
+      if (values.includes(params.checkVote)) {
+        output = "VOTED";
+      } else {
+        output = "NOT_VOTED";
+      }
+    } else {
+      output = "NOT_VOTED";
+    }
+    return ContentService.createTextOutput(output);
+  }
+
+  return ContentService.createTextOutput("ERROR");
+}
+
+function doPost(e) {
+  var data = e.parameter;
+  var ss = SpreadsheetApp.openById('1AuX2uOU9sSF55xcR-39H7tiaV7nLln3I12dWB8bQVIo');
+
+  if (data.vote) {
+    // Handle vote - Mark as voted and update tally
+    var votedSheet = ss.getSheetByName('voted') || ss.insertSheet('voted');
+    if (votedSheet.getLastRow() === 0) {
+      votedSheet.appendRow(['voterId']); // Header
+    }
+    // Check if already voted (extra safety)
+    var existingVotes = votedSheet.getRange('A2:A' + votedSheet.getLastRow()).getValues().flat().filter(String);
+    if (!existingVotes.includes(data.voterId)) {
+      votedSheet.appendRow([data.voterId]);
+    }
+
+    var voteSheet = ss.getSheetByName('vote') || ss.insertSheet('vote');
+    if (voteSheet.getLastRow() === 0) {
+      voteSheet.appendRow(['party', 'count', 'time']); // Headers
+    }
+
+    var party = data.vote;
+    var values = voteSheet.getDataRange().getValues();
+    var partyRow = -1;
+    for (var i = 1; i < values.length; i++) {
+      if (values[i][0] === party) {
+        partyRow = i + 1;
+        break;
+      }
+    }
+
+    if (partyRow === -1) {
+      voteSheet.appendRow([party, 1, new Date().toLocaleString()]);
+    } else {
+      var currentCount = voteSheet.getRange(partyRow, 2).getValue();
+      voteSheet.getRange(partyRow, 2).setValue((currentCount || 0) + 1);
+      voteSheet.getRange(partyRow, 3).setValue(new Date().toLocaleString());
+    }
+  } else {
+    // Handle details (user info)
+    var detailsSheet = ss.getSheetByName('details') || ss.insertSheet('details');
+    var headers = ['voterId', 'fullName', 'dob', 'age', 'aadhar', 'phone', 'address', 'fatherName', 'email', 'gender'];
+    if (detailsSheet.getLastRow() === 0) {
+      detailsSheet.appendRow(headers);
+    }
+    var row = [];
+    headers.forEach(function(key) {
+      row.push(data[key] || '');
+    });
+    detailsSheet.appendRow(row);
+  }
+
+  return ContentService.createTextOutput("SUCCESS");
